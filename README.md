@@ -11,4 +11,6 @@ Ouvre `index.html` dans un navigateur. Au doigt : glisse pour marcher, bouton «
 
 ## Photos
 
-Ce dépôt ne contient aucune photo. Ajoute les visages depuis « Changer les photos » dans le menu : ils restent sur l'appareil.
+Les photos de la famille sont chiffrées dans `photos.enc` et ne s'affichent qu'avec le lien familial. Sans ce lien, le jeu montre les initiales.
+
+On peut aussi ajouter des visages depuis « Changer les photos » dans le menu : ils restent sur l'appareil.

@@ -81,7 +81,7 @@ const $=i=>document.getElementById(i);
 const N=["Kevin","Élodie","Matteo","Enzo","Ghjulia","Abigail","Joséphine","Augustine","Robert","Jany","Claire","Arnaud"];
 const COL=["#e2583e","#f0953a","#1f9a8c","#d9a514","#8d54dd","#e84fa8","#0b9ccc","#5f9b45","#b2621f","#4c6f92","#c92a37","#36a180"];
 const SIZE=[1.08,1,.9,1.05,1,.92,.8,.74,1.04,1,1,1.06];
-/* aucune photo dans ce dépôt public : on les ajoute depuis le menu, elles restent sur l’appareil */
+/* photos.enc est chiffré : la clé est dans le lien familial (après le #), jamais dans ce dépôt */
 const BASE={};
 let own={},best={};
 try{own=JSON.parse(localStorage.getItem("fam-photos")||"{}")||{}}catch(e){}
@@ -89,6 +89,19 @@ try{best=JSON.parse(localStorage.getItem("fam-best")||"{}")||{}}catch(e){}
 const photos={...BASE,...own},imgs={};
 const loadImg=n=>{if(!photos[n])return;const i=new Image();i.onload=()=>{imgs[n]=i};i.src=photos[n]};
 N.forEach(loadImg);
+async function famille(){
+ let k=(location.hash.match(/^#([0-9a-f]{32})$/)||[])[1];
+ try{if(k)localStorage.setItem("fam-key",k);else k=localStorage.getItem("fam-key")}catch(e){}
+ if(!k)return;
+ try{
+  const b=new Uint8Array(await(await fetch("photos.enc")).arrayBuffer());
+  const key=await crypto.subtle.importKey("raw",new Uint8Array(k.match(/../g).map(h=>parseInt(h,16))),"AES-GCM",false,["decrypt"]);
+  const d=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},key,b.slice(12))));
+  N.forEach(n=>{if(d[n]&&!own[n]){photos[n]=d[n];loadImg(n)}});
+  if(run)hud();else if($("gr"))menu();
+ }catch(e){console.warn("Photos non déverrouillées",e)}
+}
+addEventListener("hashchange",famille);
 
 /* ---------- plan de la maison ---------- */
 const WW=760,WH=1110,H=60,T=12; /* H : hauteur des murs, T : épaisseur */
@@ -474,7 +487,7 @@ addEventListener("keydown",e=>{if(e.key.startsWith("Arrow")&&run&&!paused)e.prev
 addEventListener("keyup",e=>{keys[e.key]=false});addEventListener("blur",()=>{for(const k in keys)keys[k]=false;up()});
 document.addEventListener("contextmenu",e=>e.preventDefault());
 $("pb").onclick=menu;$("snd").onclick=()=>{snd=!snd;$("snd").style.textDecoration=snd?"none":"line-through";$("snd").style.opacity=snd?1:.6};
-build();requestAnimationFrame(frame);
+build();famille();requestAnimationFrame(frame);
 </script>
 </body>
 </html>

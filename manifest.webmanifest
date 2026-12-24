@@ -2,7 +2,6 @@
   "name": "Cache-cache de Noël",
   "short_name": "Cache-cache",
   "lang": "fr",
-  "start_url": "./",
   "display": "standalone",
   "background_color": "#14193d",
   "theme_color": "#14193d",
