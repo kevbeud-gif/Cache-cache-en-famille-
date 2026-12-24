@@ -4,6 +4,7 @@ Jeu de cache-cache pour mobile et ordinateur : fouille la maison décorée pour 
 
 - **Enfant** : maison éclairée, indices « tu chauffes / tu refroidis », pas de limite de temps.
 - **Grand** : la nuit, à la lampe torche, 6 minutes et aucun indice.
+- **Mode lutin farceur** : ultra dur, 3 minutes, et un lutin te poursuit pour recacher ceux que tu as trouvés.
 
 ## Jouer
 

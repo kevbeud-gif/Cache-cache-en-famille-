@@ -47,6 +47,7 @@ p{margin:6px 0}
 #md strong{display:block;font-size:21px;font-weight:800}
 #md button[aria-pressed=true]{background:var(--sun);box-shadow:0 5px 0 #d18d12}
 #md button.n[aria-pressed=true]{background:var(--plum);color:#fff;box-shadow:0 5px 0 #2c1a3a}
+#md .h{grid-column:1/-1}#md button.n.h[aria-pressed=true]{background:#a3171b;box-shadow:0 5px 0 #570a10}
 h2{font-size:21px;margin:18px 0 8px}
 #gr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 4px}
 #gr button{background:none;padding:0;font-size:14px}
@@ -307,7 +308,9 @@ function perso(k,x,y,ph,mv,up){ /* petit personnage : pieds en (x,y) */
 
 /* ---------- partie ---------- */
 let mode="kid",me=0,P={x:380,y:450,ph:0,mv:false,a:1.57},hid=[],line=[],trail=[],run=false,paused=false,tl=0,tt=0,near=null,busy=0,nextMove=0,conf=[],shake=0,snd=true,last=0,beat=0;
-const LIMIT=360,PEN=5,MOVE=40;
+/* limit : secondes de départ, pen : cachette vide, move : délai entre deux déplacements, gain : bonus par personne */
+const CFG={kid:{limit:0,pen:0,move:1e9,gain:0},big:{limit:360,pen:5,move:40,gain:0},hard:{limit:180,pen:10,move:25,gain:10}};
+let C=CFG.kid;
 const EMPTY=["Une chaussette de Noël perdue…","Juste du papier cadeau !","Le chat dort ici. Chut…","Un lutin est passé par là…","Oh, des miettes de pain d'épices !","Raté, il n'y a personne !"];
 let ac;
 function tone(list,type="triangle",v=.12){if(!snd)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state=="suspended")ac.resume();let t=ac.currentTime;list.forEach(([f,d])=>{const o=ac.createOscillator(),q=ac.createGain();o.type=type;o.frequency.value=f;q.gain.setValueAtTime(v,t);q.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(q).connect(ac.destination);o.start(t);o.stop(t+d);t+=d*.7})}catch(e){}}
@@ -316,11 +319,11 @@ const fmt=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+":"+String(s%60
 const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const face=(k,cl="")=>`<span class="f ${cl}" style="background-color:${COL[k]}${photos[N[k]]?`;background-image:url(${photos[N[k]]})`:""}">${photos[N[k]]?"":N[k][0]}</span>`;
 function start(k){
- me=k;P={x:380,y:450,ph:0,mv:false,a:1.57};line=[];trail=[];conf=[];busy=0;near=null;tt=0;tl=LIMIT;nextMove=MOVE;
+ me=k;P={x:380,y:450,ph:0,mv:false,a:1.57};line=[];trail=[];conf=[];busy=0;near=null;tt=0;C=CFG[mode];tl=C.limit;nextMove=C.move;elf={x:60,y:300,ph:0,wait:7,t:0,p:null};wigT=4;
  F.forEach(f=>{f.o=f.to=0;f.done=f.wig=false});
  const sp=shuf(HID.slice());hid=N.map((n,i)=>i).filter(i=>i!=k).map((i,j)=>({k:i,f:sp[j],ok:false}));
  run=true;paused=false;$("ov").hidden=true;$("top").hidden=$("go").hidden=false;$("heat").hidden=mode!="kid";hud();
- toast(mode=="kid"?"Approche-toi d'un meuble et appuie sur Fouiller !":"Il fait nuit… 6 minutes pour trouver tout le monde !",3200);tone([[440,.12],[660,.2]]);
+ toast(mode=="kid"?"Approche-toi d'un meuble et appuie sur Fouiller !":mode=="big"?"Il fait nuit… 6 minutes pour trouver tout le monde !":"Le lutin farceur arrive… Regarde bien les meubles qui bougent !",3600);tone([[440,.12],[660,.2]]);
 }
 function hud(){$("hud").innerHTML=hid.map(h=>face(h.k,h.ok?"ok":"")).join("");$("cnt").textContent=line.length+"/11"}
 function search(){
@@ -329,13 +332,13 @@ function search(){
  const party=run;setTimeout(()=>{
   if(!run||party!==run)return;
   const h=hid.find(q=>!q.ok&&q.f===f);
-  if(h){h.ok=true;f.done=true;const x=f.x+f.w/2,y=f.y+f.d;line.push({k:h.k,x,y:y+4,ph:0,j:1});hud();
+  if(h){h.ok=true;f.done=true;const x=f.x+f.w/2,y=f.y+f.d;line.push({k:h.k,x,y:y+4,ph:0,j:1});tl+=C.gain;hud();
    $("hud").children[hid.indexOf(h)].animate([{transform:"scale(1.9)"},{transform:"none"}],400);
    toast(N[h.k]+" était "+f.n+" !");tone([[523,.12],[659,.12],[784,.12],[1047,.3]]);boom(x,y-30,calm?8:34);
    if(line.length==11)setTimeout(()=>end(true),1300);
    if(mode!="kid")setTimeout(()=>{f.to=0;f.done=false},1500)}
   else{if(mode=="kid"){f.done=true;toast(EMPTY[Math.random()*EMPTY.length|0])}
-   else{tl-=PEN;shake=.3;toast("Personne ! "+PEN+" secondes de perdues");setTimeout(()=>{f.to=0},700)}
+   else{tl-=C.pen;shake=.3;toast("Personne ! "+C.pen+" secondes de perdues");setTimeout(()=>{f.to=0},700)}
    tone([[200,.15],[140,.25]],"sawtooth",.05)}
  },320);
 }
@@ -344,6 +347,49 @@ function relocate(){
  const h=shuf(hid.filter(q=>!q.ok&&q.f!==near&&dist(q.f,P.x,P.y)>90))[0];if(!h)return;
  const to=shuf(HID.filter(f=>!hid.some(q=>!q.ok&&q.f===f)&&dist(f,P.x,P.y)>90))[0];if(!to)return;
  h.f=to;toast("Des pas… quelqu'un a changé de cachette !");tone([[110,.09],[90,.09],[110,.09],[90,.12]],"square",.05);
+}
+/* ---------- mode ultra dur : le lutin farceur ---------- */
+let elf={x:60,y:300,ph:0,wait:7,t:0,p:null},wigT=4,grid=null;
+const GS=8,GW=Math.ceil(WW/GS),GH=Math.ceil(WH/GS);
+function field(x,y){ /* distance de chaque case jusqu'au point (x,y) */
+ if(!grid){grid=new Uint8Array(GW*GH);for(let j=0;j<GH;j++)for(let i=0;i<GW;i++)grid[j*GW+i]=walk(i*GS,j*GS)?1:0}
+ const d=new Int32Array(GW*GH).fill(-1),q=[];let m=1e9,b=-1;
+ const a=Math.round(x/GS),c=Math.round(y/GS);for(let j=c-3;j<=c+3;j++)for(let i=a-3;i<=a+3;i++){const k=j*GW+i;if(grid[k]){const e=Math.hypot(i*GS-x,j*GS-y);if(e<m){m=e;b=k}}}
+ if(b<0)return d;d[b]=0;q.push(b);
+ for(let n=0;n<q.length;n++){const k=q[n];for(const o of[1,-1,GW,-GW])if(grid[k+o]&&d[k+o]<0){d[k+o]=d[k]+1;q.push(k+o)}}
+ return d;
+}
+function toward(o,d,step){ /* avance vers la case voisine la plus proche du but */
+ const a=Math.round(o.x/GS),c=Math.round(o.y/GS);let m=1e9,t=null;
+ for(let j=c-1;j<=c+1;j++)for(let i=a-1;i<=a+1;i++){const v=d[j*GW+i];if(v>=0&&v<m){m=v;t=[i*GS,j*GS]}}
+ if(!t)return false;const dx=t[0]-o.x,dy=t[1]-o.y,l=Math.hypot(dx,dy);if(l>.01){o.x+=dx/l*Math.min(l,step);o.y+=dy/l*Math.min(l,step)}return true;
+}
+function hardcore(dt){
+ wigT-=dt;const w=wigT<.5;hid.forEach(h=>{if(!h.ok)h.f.wig=w});if(wigT<0){wigT=3.5;HID.forEach(f=>f.wig=false)}
+ elf.wait-=dt;if(elf.wait>0)return;
+ elf.t-=dt;if(elf.t<=0||!elf.p){elf.t=.4;elf.p=field(P.x,P.y)}
+ const l=Math.hypot(P.x-elf.x,P.y-elf.y);
+ if(l<26){elf.x+=(P.x-elf.x)/l*88*dt;elf.y+=(P.y-elf.y)/l*88*dt}else toward(elf,elf.p,88*dt);
+ elf.ph+=dt*13;elf.b=(elf.b||0)-dt;if(elf.b<0&&l<260){elf.b=l<110?.35:.8;tone([[1500,.05],[1900,.06]],"sine",.02+.07*(1-l/260))}
+ if(l<15)caught();
+}
+function caught(){
+ shake=.5;tone([[500,.1],[400,.1],[300,.1],[180,.4]],"sawtooth",.08);
+ const q=line.pop();
+ if(q){const h=hid.find(z=>z.k==q.k);h.ok=false;h.f=shuf(HID.filter(f=>!hid.some(z=>z!==h&&!z.ok&&z.f===f)&&dist(f,P.x,P.y)>150))[0];boom(q.x,q.y-20,calm?4:14);hud();toast("Le lutin t'a eu ! Il a recaché "+N[q.k]+" !",2600)}
+ else{tl-=15;toast("Le lutin t'a eu ! 15 secondes de perdues !",2600)}
+ const far=[[60,300],[700,300],[60,770],[700,770],[60,1070],[700,1070]].sort((a,b)=>Math.hypot(b[0]-P.x,b[1]-P.y)-Math.hypot(a[0]-P.x,a[1]-P.y))[0];
+ elf={x:far[0],y:far[1],ph:0,wait:6,t:0,p:null};
+}
+function lutin(x,y,ph){
+ const sw=Math.sin(ph)*4.5;g.save();g.translate(x,y);ci(0,0,11,"#2b183650",4.5);
+ rr(-7,-9+Math.min(0,-sw*.6),6,9,2,"#e0392f",DARK,1);rr(1,-9+Math.min(0,sw*.6),6,9,2,"#e0392f",DARK,1);g.translate(0,-Math.abs(Math.cos(ph))*2);
+ for(const q of[-1,1]){g.save();g.translate(q*8,-22);g.rotate(q*-2.1+sw*.06);rr(-3,0,6,13,3,"#4d2a78",DARK,1);ci(0,14,3,"#a9d15a");g.restore()}
+ rr(-10,-26,20,20,[8,8,5,5],"#6a3aa8",DARK,1.2);rr(-10,-14,20,4,0,"#ffc53d");
+ poly([[-10,-38],[-24,-43],[-11,-31]],"#8fb84a");poly([[10,-38],[24,-43],[11,-31]],"#8fb84a");ci(0,-36,13.5,DARK);ci(0,-36,12.3,"#a9d15a");
+ poly([[-9,-42],[-1,-38],[-8,-36]],"#fff27a");poly([[9,-42],[1,-38],[8,-36]],"#fff27a");ci(-4.5,-38.5,1.5,DARK);ci(4.5,-38.5,1.5,DARK);
+ g.beginPath();g.moveTo(-7,-33);g.quadraticCurveTo(0,-24,7,-33);g.closePath();g.fillStyle="#3b1020";g.fill();poly([[-4,-32.6],[-1,-32.6],[-2.5,-29.5]],"#fff");poly([[4,-32.6],[1,-32.6],[2.5,-29.5]],"#fff");
+ g.beginPath();g.moveTo(-13,-43);g.quadraticCurveTo(-4,-64,14,-62);g.quadraticCurveTo(9,-55,13,-43);g.closePath();g.fillStyle="#6a3aa8";g.fill();g.strokeStyle=DARK;g.lineWidth=1.2;g.stroke();rr(-15,-46,30,6,3,"#ffc53d",DARK,1);ci(14,-61,3.6,"#ffd451");g.restore();
 }
 const HEAT=[[45,"Tu brûles !!!"],[100,"Tu chauffes !"],[180,"C'est tiède…"],[290,"C'est froid"],[1e9,"Tu gèles !"]];
 let hl=-1;
@@ -374,7 +420,7 @@ function update(dt){
  line.forEach((q,i)=>{q.j=Math.max(0,q.j-dt);if(q.j>.25){q.up=Math.abs(Math.sin(q.j*9))*16;return}q.up=0;const t=trail[Math.min((i+1)*6,trail.length-1)];if(!t)return;const dx=t.x-q.x,dy=t.y-q.y,d=Math.hypot(dx,dy);q.mv=d>2;if(q.mv){const s=Math.min(d,dt*Math.max(160,d*4));q.x+=dx/d*s;q.y+=dy/d*s;q.ph+=dt*13}});
  const r=roomAt(P.x,P.y);near=null;let m=30;HID.forEach(f=>{if(f.r!=r||f.done)return;const d=dist(f,P.x,P.y);if(d<m){m=d;near=f}});
  $("go").classList.toggle("on",!!near);
- if(line.length<11){tt+=dt;if(mode=="kid")heat(dt);else{tl-=dt;nextMove-=dt;if(nextMove<0){nextMove=MOVE;relocate()}if(tl<=0)end(false)}}
+ if(line.length<11){tt+=dt;if(mode=="kid")heat(dt);else{tl-=dt;nextMove-=dt;if(nextMove<0){nextMove=C.move;if(line.length<9)relocate()}if(mode=="hard")hardcore(dt);if(tl<=0){tl=0;end(false)}}}
  $("tm").textContent=mode=="kid"?fmt(tt):fmt(tl);$("tm").classList.toggle("low",mode!="kid"&&tl<30);
 }
 const fog=document.createElement("canvas"),fc=fog.getContext("2d");
@@ -388,16 +434,17 @@ function draw(now,dt){
  g.setTransform(D*S,0,0,D*S,-cx*S*D,-cy*S*D);g.drawImage(bg,0,0,WW,WH);
  const L=F.filter(f=>f.x+f.w>cx-20&&f.x<cx+vw+20&&f.y+f.d>cy-20&&f.y-f.h-40<cy+vh).map(f=>({y:f.y+f.d,q:()=>fur(f,now)}));
  F.forEach(f=>{f.o+=(f.to-f.o)*Math.min(1,dt*13)});
- if(run||line.length){line.forEach(q=>L.push({y:q.y+(q.j>.25?6:0),q:()=>perso(q.k,q.x,q.y,q.ph,q.mv,q.up)}));L.push({y:P.y,q:()=>perso(me,P.x,P.y,P.ph,P.mv)})}
+ if(run||line.length){line.forEach(q=>L.push({y:q.y+(q.j>.25?6:0),q:()=>perso(q.k,q.x,q.y,q.ph,q.mv,q.up)}));if(run&&mode=="hard"&&elf.wait<=0)L.push({y:elf.y,q:()=>lutin(elf.x,elf.y,elf.ph)});L.push({y:P.y,q:()=>perso(me,P.x,P.y,P.ph,P.mv)})}
  L.sort((a,b)=>a.y-b.y).forEach(o=>o.q());
  if(mode!="kid"&&run){
   const q=.5;fog.width=Math.ceil(W*q);fog.height=Math.ceil(HH*q);const k=q*S,x=(P.x-cx)*k,y=(P.y-20-cy)*k;
-  fc.fillStyle="rgba(12,8,40,.93)";fc.fillRect(0,0,fog.width,fog.height);fc.globalCompositeOperation="destination-out";
+  fc.fillStyle=mode=="hard"?"rgba(8,4,20,.985)":"rgba(12,8,40,.93)";fc.fillRect(0,0,fog.width,fog.height);fc.globalCompositeOperation="destination-out";
   const lit=(r,d,a0,a1)=>{const G=fc.createRadialGradient(x,y,0,x,y,r*k);G.addColorStop(0,`rgba(0,0,0,${d})`);G.addColorStop(.6,`rgba(0,0,0,${d*.9})`);G.addColorStop(1,"rgba(0,0,0,0)");fc.fillStyle=G;fc.beginPath();fc.moveTo(x,y);fc.arc(x,y,r*k,a0,a1);fc.fill()};
-  lit(58,.9,0,6.3);for(const w of[.62,.54,.46])lit(195,.62,P.a-w,P.a+w);
+  if(mode=="hard"){const v=calm?1:(Math.sin(now/1300)>.93?.45+Math.random()*.3:1);lit(42,.85,0,6.3);for(const w of[.42,.35,.28])lit(165,.6*v,P.a-w,P.a+w)}else{lit(58,.9,0,6.3);for(const w of[.62,.54,.46])lit(195,.62,P.a-w,P.a+w)}
   fc.globalCompositeOperation="source-over";g.setTransform(D,0,0,D,0,0);g.drawImage(fog,0,0,W,HH);g.setTransform(D*S,0,0,D*S,-cx*S*D,-cy*S*D);
  }
  if(near&&run&&busy<=0){const f=near,y=f.y-f.h-22+Math.sin(now/160)*3,x=f.x+f.w/2;rr(f.x-5,f.y-f.h-5,f.w+10,f.d+f.h+10,9,null,"#ffc53d",3);poly([[x-10,y-9],[x+10,y-9],[x,y+5]],DARK);poly([[x-7,y-7],[x+7,y-7],[x,y+2]],"#ffc53d")}
+ if(run&&mode=="hard"&&elf.wait<=0){const y=elf.y-38.5-Math.abs(Math.cos(elf.ph))*2;for(const q of[-4.7,4.7]){ci(elf.x+q,y,5.5,"#ffe95a33");ci(elf.x+q,y,2.7,"#fff27a");ci(elf.x+q,y,1.2,DARK)}}
  conf=conf.filter(p=>(p.l-=dt)>0);conf.forEach(p=>{p.vy+=260*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;g.save();g.translate(p.x,p.y);g.rotate(p.r+=dt*6);g.fillStyle=p.c;g.fillRect(-3,-2,6,4);g.restore()});
  g.setTransform(D,0,0,D,0,0);FL.forEach((f,i)=>{if(i>34)return;f.y+=f.v*.8*dt;if(f.y>1.02){f.y=-.02;f.x=Math.random()}ci(f.x*W+Math.sin(now/1100+f.p)*12,f.y*HH,f.r*.9,"#ffffffa8")});
  if(joy){g.setTransform(D,0,0,D,0,0);ci(joy.x,joy.y,46,"#2b183655");ci(joy.x+vx*32,joy.y+vy*32,22,"#fff6e3dd")}
@@ -449,20 +496,20 @@ const box=$("box");
 function open(){paused=true;$("ov").hidden=false;$("ov").scrollTop=0;$("glow").style.boxShadow="none";hl=-1;$("toast").classList.remove("on");up()}
 function menu(){
  open();
- box.innerHTML=`<img class="logo" style="width:60px;height:60px;border-radius:15px" alt="" src="${$("lg").src}"><h1>Cache-cache de Noël</h1><div id="md"><button id="mk" aria-pressed="${mode=="kid"}"><strong>Enfant</strong>Maison éclairée, indices «&nbsp;tu chauffes&nbsp;», pas de limite de temps</button><button id="mg" class="n" aria-pressed="${mode!="kid"}"><strong>Grand</strong>La nuit, à la lampe torche. 6 minutes, aucun indice, et ils bougent !</button></div>
+ box.innerHTML=`<img class="logo" style="width:60px;height:60px;border-radius:15px" alt="" src="${$("lg").src}"><h1>Cache-cache de Noël</h1><div id="md"><button id="mk" aria-pressed="${mode=="kid"}"><strong>Enfant</strong>Maison éclairée, indices «&nbsp;tu chauffes&nbsp;», pas de limite de temps</button><button id="mg" class="n" aria-pressed="${mode=="big"}"><strong>Grand</strong>La nuit, à la lampe torche. 6 minutes, aucun indice, et ils bougent !</button><button id="mh" class="n h" aria-pressed="${mode=="hard"}"><strong>Mode lutin farceur</strong>Ultra dur ! 3 minutes, une torche qui grésille… et le lutin te poursuit pour recacher ta famille !</button></div>
  <h2>Qui cherche ?</h2><div id="gr">${N.map((n,i)=>`<button data-i="${i}">${face(i)}${n}</button>`).join("")}</div>
  <div class="a">${run?'<button class="p" id="re">Reprendre</button>':""}<button id="ph">Changer les photos</button></div>`;
- $("mk").onclick=()=>{setMode("kid")};$("mg").onclick=()=>{setMode("big")};$("ph").onclick=photoPanel;
+ $("mk").onclick=()=>{setMode("kid")};$("mg").onclick=()=>{setMode("big")};$("mh").onclick=()=>{setMode("hard")};$("ph").onclick=photoPanel;
  if(run)$("re").onclick=()=>{mode=playing;paused=false;$("ov").hidden=true};
  box.querySelectorAll("[data-i]").forEach(e=>e.onclick=()=>{playing=mode;start(+e.dataset.i)});
 }
 let playing="kid";
-function setMode(m){mode=m;$("mk").setAttribute("aria-pressed",m=="kid");$("mg").setAttribute("aria-pressed",m!="kid")}
+function setMode(m){mode=m;$("mk").setAttribute("aria-pressed",m=="kid");$("mg").setAttribute("aria-pressed",m=="big");$("mh").setAttribute("aria-pressed",m=="hard")}
 function end(ok){
  if(!run)return;run=false;open();$("top").hidden=$("go").hidden=true;
  let rec="";if(ok){const b=best[mode];if(!b||tt<b){best[mode]=Math.round(tt*10)/10;rec=b?"Nouveau record !":"";try{localStorage.setItem("fam-best",JSON.stringify(best))}catch(e){}}else rec="Record à battre : "+fmt(b)}
  const miss=hid.filter(h=>!h.ok);
- box.innerHTML=ok?`<h1>Bravo ${N[me]} !</h1><p>Toute la famille est réunie en <b>${fmt(tt)}</b>. ${rec}</p>`:`<h1>Temps écoulé !</h1><p>${line.length} sur 11 retrouvés. ${miss.length==1?"Il restait":"Il restait encore"} :</p><p><b>${miss.map(h=>N[h.k]+" "+h.f.n).join(", ")}</b></p>`;
+ box.innerHTML=ok?`<h1>${mode=="hard"?"Légendaire, ":"Bravo "}${N[me]} !</h1><p>Toute la famille est réunie en <b>${fmt(tt)}</b>. ${rec}</p>`:`<h1>Temps écoulé !</h1><p>${line.length} sur 11 retrouvés. ${miss.length==1?"Il restait":"Il restait encore"} :</p><p><b>${miss.map(h=>N[h.k]+" "+h.f.n).join(", ")}</b></p>`;
  box.innerHTML+=`<div id="fam">${face(me)}${hid.map(h=>face(h.k,h.ok?"":"no")).join("")}</div><div class="a"><button class="p" id="ag">Rejouer</button><button id="mm">Menu</button></div>`;
  $("ag").onclick=()=>start(me);$("mm").onclick=menu;
  tone(ok?[[523,.15],[659,.15],[784,.15],[1047,.2],[784,.12],[1047,.5]]:[[330,.2],[262,.2],[196,.5]]);
