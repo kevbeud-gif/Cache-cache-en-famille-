@@ -48,7 +48,8 @@ p{margin:6px 0}
 #md button[aria-pressed=true]{background:var(--sun);box-shadow:0 5px 0 #d18d12}
 #md button.n[aria-pressed=true]{background:var(--plum);color:#fff;box-shadow:0 5px 0 #2c1a3a}
 #md strong{font-size:19px;line-height:1.05;margin-bottom:3px}#md button.n.v[aria-pressed=true]{background:#1c4f9c;box-shadow:0 5px 0 #0d2a58}#md button.n.h[aria-pressed=true]{background:#a3171b;box-shadow:0 5px 0 #570a10}
-h2{font-size:21px;margin:18px 0 8px}
+#tb{display:flex;background:#f0dfbd;border-radius:16px;padding:4px;margin-bottom:10px}#tb button{flex:1;background:none;font-size:19px}#tb button[aria-pressed=true]{background:#e0392f;color:#fff}
+h2{font-size:21px;margin:14px 0 8px}
 #gr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 4px}
 #gr button{background:none;padding:0;font-size:14px}
 #gr .f{width:62px;height:62px;margin:0 auto;font-size:26px;border-width:3px;box-shadow:0 3px 0 #dcc59a}
@@ -388,7 +389,9 @@ function perso(k,x,y,ph,mv,up){ /* petit personnage : pieds en (x,y) */
 /* ---------- partie ---------- */
 let mode="kid",me=0,P={x:380,y:450,ph:0,mv:false,a:1.57},hid=[],line=[],trail=[],run=false,paused=false,tl=0,tt=0,near=null,busy=0,nextMove=0,conf=[],shake=0,snd=true,last=0,beat=0;
 /* limit : secondes de départ, pen : cachette vide, move : délai entre deux déplacements, gain : bonus par personne */
-const CFG={kid:{limit:0,pen:0,move:1e9,gain:0},big:{limit:360,pen:5,move:40,gain:0},hard:{limit:240,pen:10,move:25,gain:10,n:1,v:62},town:{limit:180,pen:10,move:20,gain:10,n:2,v:95}};
+const CFG={kid:{limit:0,pen:0,move:1e9,gain:0},big:{limit:360,pen:5,move:40,gain:0},hard:{limit:240,pen:10,move:25,gain:10,n:1,v:62},town:{limit:180,pen:10,move:20,gain:10,n:2,v:95},
+ /* se cacher : prep préparation, v vitesse, vc poursuite, view portée du regard, srch durée d'une fouille, sens flair (petit = fort), need rescapés pour gagner */
+ hideE:{limit:75,prep:60,v:68,vc:95,view:100,srch:3,sens:1,need:5},hideH:{limit:60,prep:45,v:78,vc:115,view:115,srch:1.9,sens:.75,need:3}};
 let aide=false,temp=14,lutins=[];const dur=()=>mode=="hard"||mode=="town";
 let C=CFG.kid;
 const EMPTY=["Une chaussette de Noël perdue…","Juste du papier cadeau !","Le chat dort ici. Chut…","Un lutin est passé par là…","Oh, des miettes de pain d'épices !","Raté, il n'y a personne !"];
@@ -399,15 +402,17 @@ const fmt=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+":"+String(s%60
 const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const face=(k,cl="")=>`<span class="f ${cl}" style="background-color:${COL[k]}${photos[N[k]]?`;background-image:url(${photos[N[k]]})`:""}">${photos[N[k]]?"":N[k][0]}</span>`;
 function start(k){
+ cache=mode.startsWith("hide");seek=null;if(cache)return startHide(k);
  setWorld(mode=="town");aide=false;temp=14;
  me=k;P={x:town?500:380,y:town?680:450,sx:0,sy:0,ph:0,mv:false,a:1.57};line=[];trail=[];conf=[];busy=0;near=null;tt=0;C=CFG[mode];tl=C.limit;nextMove=C.move;lutins=Array.from({length:C.n||0},(_,i)=>{const c=COINS()[i];return{x:c[0],y:c[1],ph:0,wait:7+i*5,t:0,p:null}});wigT=4;
  F.forEach(f=>{f.o=f.to=0;f.done=f.wig=false});
  const sp=shuf(HID.slice());hid=N.map((n,i)=>i).filter(i=>i!=k).map((i,j)=>({k:i,f:sp[j],ok:false}));
- run=true;paused=false;$("ov").hidden=true;$("top").hidden=$("go").hidden=false;$("heat").hidden=mode!="kid";hud();
+ run=true;paused=false;$("ov").hidden=true;$("top").hidden=$("go").hidden=false;$("heat").hidden=mode!="kid";$("go").textContent="Fouiller";hud();
  toast(mode=="kid"?"Approche-toi d'un meuble et appuie sur Fouiller !":mode=="big"?"Il fait nuit… 6 minutes pour trouver tout le monde !":town?"Deux lutins rôdent… Trouve le Père Noël, il peut t'aider une fois !":"Le lutin farceur arrive… Regarde bien les meubles qui bougent !",3600);tone([[440,.12],[660,.2]]);
 }
-function hud(){$("hud").innerHTML=hid.map(h=>face(h.k,h.ok?"ok":"")).join("");$("cnt").textContent=line.length+"/11"}
+function hud(){if(cache)return hudHide();$("hud").innerHTML=hid.map(h=>face(h.k,h.ok?"ok":"")).join("");$("cnt").textContent=line.length+"/11"}
 function search(){
+ if(cache)return hideAct();
  if(!run||paused||busy>0||!near)return;
  const f=near;busy=.55;f.to=1;tone([[180,.08],[240,.1]],"square",.05);
  const party=run;setTimeout(()=>{
@@ -478,6 +483,109 @@ function lutin(x,y,ph){
  g.beginPath();g.moveTo(-7,-33);g.quadraticCurveTo(0,-24,7,-33);g.closePath();g.fillStyle="#3b1020";g.fill();poly([[-4,-32.6],[-1,-32.6],[-2.5,-29.5]],"#fff");poly([[4,-32.6],[1,-32.6],[2.5,-29.5]],"#fff");
  g.beginPath();g.moveTo(-13,-43);g.quadraticCurveTo(-4,-64,14,-62);g.quadraticCurveTo(9,-55,13,-43);g.closePath();g.fillStyle="#6a3aa8";g.fill();g.strokeStyle=DARK;g.lineWidth=1.2;g.stroke();rr(-15,-46,30,6,3,"#ffc53d",DARK,1);ci(14,-61,3.6,"#ffd451");g.restore();
 }
+/* ---------- à nous de nous cacher ---------- */
+let cache=false,seek=null;
+const SPOT=new Map;
+function spot(f){ /* où se placer pour fouiller f, et le chemin pour y aller */
+ if(!SPOT.has(f)){let m=99,c=null;for(let y=f.y-24;y<f.y+f.d+28;y+=2)for(let x=f.x-28;x<f.x+f.w+28;x+=2){const d=dist(f,x,y)-(y>f.y+f.d?1.5:0);if(d<m&&walk(x,y)&&roomAt(x,y)==f.r){m=d;c=[x,y]}}SPOT.set(f,{c,D:field(...c)})}
+ return SPOT.get(f)}
+const lire=(D,x,y)=>{const a=Math.round(x/GS),c=Math.round(y/GS);let m=1e9;for(let j=c-1;j<=c+1;j++)for(let i=a-1;i<=a+1;i++){const v=D[j*GW+i];if(v>=0&&v<m)m=v}return m};
+function startHide(k){
+ setWorld(mode=="hideE");aide=true;temp=14;me=k;C=CFG[mode];tl=C.limit;tt=0;lutins=[];conf=[];busy=0;near=null;hl=-1;
+ P={x:town?500:380,y:town?690:450,sx:0,sy:0,ph:0,mv:false,a:0,hid:null};
+ F.forEach(f=>{f.o=f.to=0;f.done=f.wig=false;f.vu=-1e9});
+ const o=shuf(N.map((n,i)=>i).filter(i=>i!=k)),b=town?[500,592]:[300,445];
+ seek={k:o[0],x:b[0],y:b[1],a:1.57,ph:0,mv:false,prep:C.prep,line:[],tr:[],ch:0,srch:0,stun:0,free:0,t:0,ft:0,tgt:null};
+ /* la file part derrière moi, en serpentin */
+ trail=[];for(let i=0;i<80;i++)trail.push(town?{x:500,y:690+i*3}:{x:380+i*3.4,y:450+Math.sin(i/7)*5});
+ hid=o.slice(1).map(i=>({k:i,f:null,ok:false}));line=hid.map((h,i)=>({k:h.k,x:trail[(i+1)*6].x,y:trail[(i+1)*6].y,ph:0,j:0}));
+ run=true;paused=false;$("ov").hidden=true;$("top").hidden=$("go").hidden=$("heat").hidden=false;hud();
+ toast(N[seek.k]+" compte… Cache ta famille, puis cache-toi !",3600);tone([[440,.12],[660,.2]]);
+}
+const sauf=()=>hid.filter(h=>!h.ok).length+(run||!seek.eu?1:0);
+function hudHide(){$("hud").innerHTML=face(me,"ok")+hid.map(h=>face(h.k,h.ok?"":"ok")).join("");$("cnt").textContent=sauf()+"/11"}
+function hideAct(){
+ if(!run||paused||busy>0||!near)return;const f=near;
+ if(P.hid){P.hid=null;busy=.2;const c=spot(f).c;P.x=c[0];P.y=c[1];f.to=1;setTimeout(()=>{f.to=0},300);tone([[300,.08],[400,.1]]);return}
+ const h=hid.find(q=>!q.ok&&q.f===f);
+ busy=.3;f.to=1;setTimeout(()=>{f.to=0},380);
+ if(h){h.f=null;const c=spot(f).c;line.push({k:h.k,x:c[0],y:c[1],ph:0,j:0});toast(N[h.k]+" te suit !",1200);tone([[400,.08],[520,.1]]);return}
+ if(line.length){const q=line.shift(),z=hid.find(w=>w.k==q.k);z.f=f;toast(N[q.k]+" se cache "+f.n,1300);tone([[520,.08],[390,.1]]);return}
+ P.hid=f;P.mv=false;toast(seek.prep>0?"Chut… plus un bruit !":"Planque parfaite !",1300);tone([[390,.08],[260,.12]]);
+}
+function goLabel(){
+ let t="Se cacher";if(P.hid)t="Sortir";else if(near&&hid.some(q=>!q.ok&&q.f===near))t="Emmener";else if(line.length)t="Cacher "+N[line[0].k];
+ const b=$("go");if(b.textContent!=t){b.textContent=t;b.style.fontSize=t.length>13?"14px":t.length>9?"16px":""}
+}
+function pris(h,x,y){h.ok=true;h.f=null;seek.line.push({k:h.k,x,y,ph:0,j:.8});hud();boom(x,y-30,calm?3:12);tone([[400,.12],[300,.12],[200,.2]])}
+const HEATI=[[45,"# brûle !!!"],[100,"# chauffe !"],[180,"C'est tiède pour #…"],[290,"# refroidit"],[1e9,"# gèle, ouf !"]];
+function heatHide(dt){
+ const s=seek;let m=1e9;
+ if(s.prep>0){$("ht").textContent=N[s.k]+" compte, les yeux fermés";$("hb").style.left="3%";return}
+ if(P.hid)m=dist(P.hid,s.x,s.y);else m=Math.hypot(P.x-s.x,P.y-s.y);
+ hid.forEach(h=>{if(!h.ok&&h.f)m=Math.min(m,dist(h.f,s.x,s.y))});
+ const i=HEATI.findIndex(q=>m<q[0]);$("hb").style.left=(3+Math.max(0,Math.min(1,1-(m-20)/380))*94)+"%";
+ if(i!=hl){hl=i;$("ht").textContent=HEATI[i][1].replace("#",N[s.k]);$("glow").style.boxShadow=i<2?`inset 0 0 ${i?22:34}px ${i?"#ff8a2a77":"#ff3b1fcc"}`:"none"}
+ beat-=dt;if(i<2&&beat<0){beat=i?1:.45;tone([[90,.09],[70,.1]],"sine",i?.12:.25)}
+}
+function updHide(dt){
+ const s=seek;goLabel();heatHide(dt);s.t+=dt;
+ const tm=$("tm");
+ if(s.prep>0){
+  if(P.hid&&!line.length)s.prep=Math.min(s.prep,1.5);
+  s.prep-=dt;tm.textContent="Compte "+fmt(s.prep);tm.classList.toggle("low",s.prep<10);
+  if(s.prep<=0){hl=-1;toast(N[s.k]+" arrive ! Prêts ou pas !",2200);tone([[440,.12],[440,.12],[660,.35]])}
+  return}
+ tl-=dt;tm.textContent=fmt(tl);tm.classList.toggle("low",tl<15);
+ if(tl<=0){tl=0;return endHide(true)}
+ s.free-=dt;s.stun-=dt;const ox=s.x,oy=s.y,l=Math.hypot(P.x-s.x,P.y-s.y);
+ /* délivrance : toucher le dernier de la file du chercheur */
+ const last=s.line[s.line.length-1];
+ if(last&&!P.hid&&s.free<=0&&s.stun<=0&&last.j<=0&&Math.hypot(last.x-P.x,last.y-P.y)<20&&l>34){s.line.pop();s.free=3;hid.find(h=>h.k==last.k).ok=false;line.push({k:last.k,x:last.x,y:last.y,ph:0,j:.8});hud();toast("Tu as délivré "+N[last.k]+" !");tone([[523,.1],[659,.1],[784,.2]]);boom(last.x,last.y-30,calm?3:14)}
+ if(s.stun>0){s.mv=false}
+ else{
+  const da=Math.atan2(P.y-s.y,P.x-s.x)-s.a,ang=Math.abs(Math.atan2(Math.sin(da),Math.cos(da)));
+  const voit=!P.hid&&(town||roomAt(s.x,s.y)==roomAt(P.x,P.y))&&(l<42||l<C.view&&ang<.75);
+  if(voit){if(s.ch<=0){toast(N[s.k]+" t'a vu ! Cours !",1500);tone([[700,.08],[900,.15]],"square",.06)}s.ch=1.8;s.srch=0;s.tgt=null}else s.ch-=dt;
+  const go=(D,v)=>{const a=s.x,b=s.y;toward(s,D,v*dt);if(s.x!=a||s.y!=b){let d=Math.atan2(s.y-b,s.x-a)-s.a;d=Math.atan2(Math.sin(d),Math.cos(d));s.a+=d*Math.min(1,dt*7)}};
+  if(s.ch>0&&P.hid){s.tgt=P.hid;s.ch=0;s.srch=0} /* il t'a vu entrer */
+  if(s.ch>0){
+   s.ft-=dt;if(s.ft<=0||!s.D){s.ft=.3;s.D=field(P.x,P.y)}
+   if(l<26){s.x+=(P.x-s.x)/(l||1)*C.vc*dt;s.y+=(P.y-s.y)/(l||1)*C.vc*dt}else go(s.D,C.vc);
+   if(l<15){if(line.length){const q=line.pop();pris(hid.find(h=>h.k==q.k),q.x,q.y);toast(N[s.k]+" a attrapé "+N[q.k]+" ! Sauve-toi !");s.stun=2.2;s.ch=0}else{s.eu=true;return endHide(false)}}
+  }else if(s.srch>0){
+   s.srch-=dt;const f=s.tgt;f.wig=!calm;
+   if(s.srch<=0){f.wig=false;f.vu=s.t;f.to=1;setTimeout(()=>{f.to=0},700);s.tgt=null;s.stun=.7;
+    if(P.hid===f){P.hid=null;s.eu=true;return endHide(false)}
+    const h=hid.find(q=>!q.ok&&q.f===f);
+    if(h){pris(h,f.x+f.w/2,f.y+f.d+4);toast(N[s.k]+" a trouvé "+N[h.k]+" "+f.n+" !")}else tone([[200,.12],[150,.18]],"sawtooth",.04)}
+  }else if(s.tgt){const S=spot(s.tgt);if(lire(S.D,s.x,s.y)<=1){s.srch=C.srch;s.a=Math.atan2(s.tgt.y+s.tgt.d/2-s.y,s.tgt.x+s.tgt.w/2-s.x)}else go(S.D,C.v)}
+  else{ /* choisit la prochaine cachette ; en difficile, son flair l'attire vers les bonnes */
+   const libre=HID.filter(f=>s.t-f.vu>40),pl=f=>P.hid===f||hid.some(h=>!h.ok&&h.f===f);let m=1e9;
+   (libre.length?libre:HID).forEach(f=>{const d=(lire(spot(f).D,s.x,s.y)*GS+60)*(.6+Math.random()*.9)*(pl(f)?C.sens:1);if(d<m){m=d;s.tgt=f}})}
+ }
+ s.mv=Math.hypot(s.x-ox,s.y-oy)>.2;if(s.mv)s.ph+=dt*13;
+ const t=s.tr[0];if(!t||Math.hypot(t.x-s.x,t.y-s.y)>4){s.tr.unshift({x:s.x,y:s.y});if(s.tr.length>80)s.tr.pop()}
+ s.line.forEach((q,i)=>{q.j=Math.max(0,q.j-dt);const t=s.tr[Math.min((i+1)*6,s.tr.length-1)],dx=t.x-q.x,dy=t.y-q.y,d=Math.hypot(dx,dy);q.mv=d>2;if(q.mv){const v=Math.min(d,dt*Math.max(130,d*4));q.x+=dx/d*v;q.y+=dy/d*v;q.ph+=dt*13}});
+}
+function drawSeek(L,now){
+ const s=seek;s.line.forEach(q=>L.push({y:q.y,q:()=>perso(q.k,q.x,q.y,q.ph,q.mv,0)}));
+ L.push({y:-1e9,q:()=>{if(s.prep>0||s.stun>0)return;const G=g.createRadialGradient(s.x,s.y,10,s.x,s.y,C.view),c=s.ch>0?"255,60,40":"255,214,70";G.addColorStop(0,`rgba(${c},.5)`);G.addColorStop(1,`rgba(${c},.04)`);g.beginPath();g.moveTo(s.x,s.y);g.arc(s.x,s.y,C.view,s.a-.75,s.a+.75);g.closePath();g.fillStyle=G;g.fill()}});
+ L.push({y:s.y,q:()=>{ci(s.x,s.y,17,s.ch>0?"#ff3b1f88":"#ffd45199",7);perso(s.k,s.x,s.y,s.ph,s.mv,0);const y=s.y-72+Math.sin(now/200)*2,t=s.prep>0?String(Math.ceil(s.prep)):s.ch>0?"!":s.srch>0?"?":"";if(s.prep>0){for(const q of[-1,1])ci(s.x+q*6,s.y-39,5,"#f3c49c")}if(t){ci(s.x,y,13,DARK);ci(s.x,y,11.500,s.ch>0?"#ff4b32":"#fff6e3");tx(t,s.x,y+5.500,16,s.ch>0?"#fff":DARK)}}});
+}
+function marks(now){ /* toi seul vois où est cachée ta famille */
+ hid.forEach(h=>{if(!h.ok&&h.f){const f=h.f,x=f.x+f.w/2,y=f.y+f.d/2-f.h*.5;head(h.k,x,y,9)}});
+ if(P.hid){const f=P.hid,x=f.x+f.w/2,y=f.y+f.d/2-f.h*.5+Math.sin(now/220)*2;ci(x,y,17,"#ffc53d");head(me,x,y,13)}
+}
+function endHide(ok){
+ const n=ok?sauf():0,win=ok&&n>=C.need;if(!run)return;run=false;open();$("top").hidden=$("go").hidden=true;
+ const s=seek,ab=hid.filter(h=>!h.ok).length,b=best[mode]||0;let rec="";
+ if(win){if(n>b){best[mode]=n;try{localStorage.setItem("fam-best",JSON.stringify(best))}catch(e){}if(b)rec="Nouveau record !"}else rec="Record : "+b+" sur 11"}
+ box.innerHTML=(win?`<h1>${n==11?"Parfait":"Gagné"}, ${N[me]} !</h1><p>${N[s.k]} abandonne : <b>${n} sur 11</b> sont encore cachés. ${rec}</p>`:ok?`<h1>Presque !</h1><p>Il ne reste que <b>${n} sur 11</b> cachés. Il en fallait ${C.need}.</p>`:`<h1>${N[s.k]} t'a eu !</h1><p>${ab?`${ab} de ta famille étai${ab>1?"en":""}t encore à l'abri.`:"Tout le monde a été trouvé."}</p>`)
+ +`<div id="fam">${face(me,ok?"":"no")}${hid.map(h=>face(h.k,h.ok?"no":"")).join("")}</div><div class="a"><button class="p" id="ag">Rejouer</button><button id="mm">Menu</button></div>`;
+ $("ag").onclick=()=>start(me);$("mm").onclick=menu;
+ tone(win?[[523,.15],[659,.15],[784,.15],[1047,.2],[784,.12],[1047,.5]]:[[330,.2],[262,.2],[196,.5]]);
+}
 const HEAT=[[45,"Tu brûles !!!"],[100,"Tu chauffes !"],[180,"C'est tiède…"],[290,"C'est froid"],[1e9,"Tu gèles !"]];
 let hl=-1;
 function heat(dt){
@@ -495,7 +603,8 @@ function update(dt){
  if(keys.ArrowLeft||keys.q||keys.a)ax-=1;if(keys.ArrowRight||keys.d)ax+=1;if(keys.ArrowUp||keys.z||keys.w)ay-=1;if(keys.ArrowDown||keys.s)ay+=1;
  const l=Math.hypot(ax,ay);if(l>1){ax/=l;ay/=l}
  const gl=glace(P.x,P.y);if(gl){const e=Math.min(1,dt*1.5);P.sx+=((busy>0?0:ax)-P.sx)*e;P.sy+=((busy>0?0:ay)-P.sy)*e;ax=P.sx*1.15;ay=P.sy*1.15}else{P.sx=ax;P.sy=ay}
- P.mv=(gl?Math.hypot(ax,ay):l)>.1&&busy<=0;
+ if(P.hid){ax=ay=P.sx=P.sy=0}
+ P.mv=!P.hid&&(gl?Math.hypot(ax,ay):l)>.1&&busy<=0;
  if(P.mv){
   const sp=(town&&temp<0?125:150)*dt,nx=P.x+ax*sp,ny=P.y+ay*sp,ox=P.x,oy=P.y;
   if(walk(nx,P.y))P.x=nx;if(walk(P.x,ny))P.y=ny;
@@ -506,8 +615,9 @@ function update(dt){
  }
  busy-=dt;shake-=dt;
  line.forEach((q,i)=>{q.j=Math.max(0,q.j-dt);if(q.j>.25){q.up=Math.abs(Math.sin(q.j*9))*16;return}q.up=0;const t=trail[Math.min((i+1)*6,trail.length-1)];if(!t)return;const dx=t.x-q.x,dy=t.y-q.y,d=Math.hypot(dx,dy);q.mv=d>2;if(q.mv){const s=Math.min(d,dt*Math.max(160,d*4));q.x+=dx/d*s;q.y+=dy/d*s;q.ph+=dt*13}});
- const r=roomAt(P.x,P.y);near=null;let m=30;HID.forEach(f=>{if(f.r!=r||f.done)return;const d=dist(f,P.x,P.y);if(d<m){m=d;near=f}});
+ const r=P.hid?-9:roomAt(P.x,P.y);near=P.hid||null;let m=30;HID.forEach(f=>{if(f.r!=r||f.done)return;const d=dist(f,P.x,P.y);if(d<m){m=d;near=f}});
  $("go").classList.toggle("on",!!near);
+ if(cache)return updHide(dt);
  if(line.length<11){tt+=dt;if(mode=="kid")heat(dt);else{tl-=dt;nextMove-=dt;if(nextMove<0){nextMove=C.move;if(line.length<9)relocate()}if(dur())hardcore(dt);if(tl<=0){tl=0;end(false)}}}
  $("tm").textContent=mode=="kid"?fmt(tt):fmt(tl);$("tm").classList.toggle("low",mode!="kid"&&tl<30);
 }
@@ -522,9 +632,10 @@ function draw(now,dt){
  g.setTransform(D*S,0,0,D*S,-cx*S*D,-cy*S*D);g.drawImage(town?bgv:bg,0,0,WW,WH);
  const L=F.filter(f=>f.x+f.w>cx-20&&f.x<cx+vw+20&&f.y+f.d>cy-20&&f.y-f.h-40<cy+vh).map(f=>({y:f.y+f.d,q:()=>fur(f,now)}));
  F.forEach(f=>{f.o+=(f.to-f.o)*Math.min(1,dt*13)});
- if(run||line.length){line.forEach(q=>L.push({y:q.y+(q.j>.25?6:0),q:()=>perso(q.k,q.x,q.y,q.ph,q.mv,q.up)}));if(run&&dur())lutins.forEach(e=>{if(e.wait<=0)L.push({y:e.y,q:()=>lutin(e.x,e.y,e.ph)})});L.push({y:P.y,q:()=>perso(me,P.x,P.y,P.ph,P.mv)})}
+ if(run||line.length){line.forEach(q=>L.push({y:q.y+(q.j>.25?6:0),q:()=>perso(q.k,q.x,q.y,q.ph,q.mv,q.up)}));if(run&&dur())lutins.forEach(e=>{if(e.wait<=0)L.push({y:e.y,q:()=>lutin(e.x,e.y,e.ph)})});if(!P.hid)L.push({y:P.y,q:()=>perso(me,P.x,P.y,P.ph,P.mv)});if(cache&&seek&&run)drawSeek(L,now)}
  L.sort((a,b)=>a.y-b.y).forEach(o=>o.q());
- if(mode!="kid"&&run){
+ if(cache&&run)marks(now);
+ if(mode!="kid"&&!cache&&run){
   const q=.5;fog.width=Math.ceil(W*q);fog.height=Math.ceil(HH*q);const k=q*S,x=(P.x-cx)*k,y=(P.y-20-cy)*k;
   fc.fillStyle=mode=="hard"?"rgba(8,4,20,.985)":town?"rgba(7,10,38,.95)":"rgba(12,8,40,.93)";fc.fillRect(0,0,fog.width,fog.height);fc.globalCompositeOperation="destination-out";
   const lit=(r,d,a0,a1)=>{const G=fc.createRadialGradient(x,y,0,x,y,r*k);G.addColorStop(0,`rgba(0,0,0,${d})`);G.addColorStop(.6,`rgba(0,0,0,${d*.9})`);G.addColorStop(1,"rgba(0,0,0,0)");fc.fillStyle=G;fc.beginPath();fc.moveTo(x,y);fc.arc(x,y,r*k,a0,a1);fc.fill()};
@@ -584,17 +695,21 @@ $("play").onclick=()=>{home=false;$("home").hidden=true;menu();tone([[659,.2],[6
 /* ---------- écrans ---------- */
 const box=$("box");
 function open(){paused=true;$("ov").hidden=false;$("ov").scrollTop=0;$("glow").style.boxShadow="none";hl=-1;$("toast").classList.remove("on");up()}
+const MODES=[["mk","kid","","Enfant","Maison éclairée, indices «&nbsp;tu chauffes&nbsp;», pas de limite de temps"],["mg","big","n","Grand","La nuit, à la lampe torche. 6 minutes, aucun indice, et ils bougent !"],["mh","hard","n h","Mode lutin farceur","Ultra dur ! Un lutin te poursuit et recache ta famille"],["mt","town","n v","La ville du Père Noël","Presque impossible ! 2 lutins, du verglas et des tempêtes"],
+ ["ms","hideE","","Facile","Dans le village de Noël, avec un chercheur un peu lent"],["mi","hideH","n h","Difficile","Dans la maison : le chercheur est rapide et entend «&nbsp;tu chauffes&nbsp;»"]];
 function menu(){
- open();
- box.innerHTML=`<img class="logo" style="width:60px;height:60px;border-radius:15px" alt="" src="${$("lg").src}"><h1>Cache-cache de Noël</h1><div id="md"><button id="mk" aria-pressed="${mode=="kid"}"><strong>Enfant</strong>Maison éclairée, indices «&nbsp;tu chauffes&nbsp;», pas de limite de temps</button><button id="mg" class="n" aria-pressed="${mode=="big"}"><strong>Grand</strong>La nuit, à la lampe torche. 6 minutes, aucun indice, et ils bougent !</button><button id="mh" class="n h" aria-pressed="${mode=="hard"}"><strong>Mode lutin farceur</strong>Ultra dur ! Un lutin te poursuit et recache ta famille</button><button id="mt" class="n v" aria-pressed="${mode=="town"}"><strong>La ville du Père Noël</strong>Presque impossible ! 2 lutins, du verglas et des tempêtes</button></div>
- <h2>Qui cherche ?</h2><div id="gr">${N.map((n,i)=>`<button data-i="${i}">${face(i)}${n}</button>`).join("")}</div>
+ open();const h=mode.startsWith("hide");
+ box.innerHTML=`<img class="logo" style="width:60px;height:60px;border-radius:15px" alt="" src="${$("lg").src}"><h1>Cache-cache de Noël</h1>
+ <div id="tb"><button id="t1" aria-pressed="${!h}">Chercher</button><button id="t2" aria-pressed="${h}">Se cacher</button></div>
+ <div id="md">${MODES.filter(m=>m[1].startsWith("hide")==h).map(m=>`<button id="${m[0]}" class="${m[2]}" aria-pressed="${mode==m[1]}"><strong>${m[3]}</strong>${m[4]}</button>`).join("")}</div>
+ ${h?"<p>Cache toute ta famille avant la fin du compte, puis cache-toi !</p>":""}<h2>${h?"Qui es-tu ?":"Qui cherche ?"}</h2><div id="gr">${N.map((n,i)=>`<button data-i="${i}">${face(i)}${n}</button>`).join("")}</div>
  <div class="a">${run?'<button class="p" id="re">Reprendre</button>':""}<button id="ph">Changer les photos</button></div>`;
- $("mk").onclick=()=>{setMode("kid")};$("mg").onclick=()=>{setMode("big")};$("mh").onclick=()=>{setMode("hard")};$("mt").onclick=()=>{setMode("town")};$("ph").onclick=photoPanel;
+ MODES.forEach(m=>{const e=$(m[0]);if(e)e.onclick=()=>setMode(m[1])});$("t1").onclick=()=>{if(h)setMode("kid")};$("t2").onclick=()=>{if(!h)setMode("hideE")};$("ph").onclick=photoPanel;
  if(run)$("re").onclick=()=>{mode=playing;paused=false;$("ov").hidden=true};
  box.querySelectorAll("[data-i]").forEach(e=>e.onclick=()=>{playing=mode;start(+e.dataset.i)});
 }
 let playing="kid";
-function setMode(m){mode=m;$("mk").setAttribute("aria-pressed",m=="kid");$("mg").setAttribute("aria-pressed",m=="big");$("mh").setAttribute("aria-pressed",m=="hard");$("mt").setAttribute("aria-pressed",m=="town")}
+function setMode(m){mode=m;menu()}
 function end(ok){
  if(!run)return;run=false;open();$("top").hidden=$("go").hidden=true;
  let rec="";if(ok){const b=best[mode];if(!b||tt<b){best[mode]=Math.round(tt*10)/10;rec=b?"Nouveau record !":"";try{localStorage.setItem("fam-best",JSON.stringify(best))}catch(e){}}else rec="Record à battre : "+fmt(b)}

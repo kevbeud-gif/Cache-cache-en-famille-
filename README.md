@@ -7,6 +7,11 @@ Jeu de cache-cache pour mobile et ordinateur : fouille la maison décorée pour 
 - **Mode lutin farceur** : ultra dur, 4 minutes, et un lutin te poursuit pour recacher ceux que tu as trouvés.
 - **La ville du Père Noël** : presque impossible, dehors dans un village enneigé, avec deux lutins, un lac gelé et des tempêtes.
 
+On peut aussi inverser les rôles avec l'onglet **Se cacher** : cache toute la famille, puis cache-toi avant que le chercheur arrive.
+
+- **Facile** : dans le village de Noël, 5 rescapés sur 11 suffisent.
+- **Difficile** : dans la maison, le chercheur a du flair. Il faut 3 rescapés.
+
 ## Jouer
 
 Ouvre `index.html` dans un navigateur. Au doigt : glisse pour marcher, bouton « Fouiller ». Au clavier : flèches et espace.
